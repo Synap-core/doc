@@ -1,0 +1,103 @@
+---
+title: Set up a pod for a client
+description: For advisers who run a managed pod for a client. Create it, set it up, hand it over by email, and stay on as admin.
+type: how-to
+audience: user
+availability: [cloud]
+status: current
+owner: Antoinesrvt
+last_reviewed: 2026-12-28
+---
+
+You create the pod, set it up so it is ready on day one, and hand it to your client with one email. They never type a
+server command. Updates install themselves, and every AI asks before it acts on what matters. You stay on as an admin
+to look after it.
+
+This takes about five minutes, plus the setup choices you make for your client.
+
+## What each of you gets
+
+| | Your client | You |
+|---|---|---|
+| Ownership | Owns the pod and its data | Stays an admin |
+| Day to day | Opens a pod already set up, in their language | Adds people, approves apps, adjusts limits |
+| Updates | Install by themselves | Hold or move the release channel (see step 5) |
+| AI | Decides what it may do, one button at a time | Sets the starting rules |
+
+## 1. Create the pod
+
+Sign in at synap.live and open your account's pod page ("Set up your Data Pod"). Pick the address if your plan lets you
+choose one, then start provisioning. The page follows the pod's setup status until it is ready.
+
+- A managed pod needs an active subscription, and one subscription holds one managed pod. A team plan holds more,
+  up to its limit.
+- Managed pods are in private beta: the account must have been let in.
+
+You own the pod at this point. That is what lets you hand it over in step 5.
+
+## 2. Set it up
+
+Open the pod's admin console and set up what your client will find on day one.
+
+1. **Spaces.** Under Spaces, choose **Create space** for each area of their work. Add templates from the Marketplace
+   to bring more types, views and processes.
+2. **Apps.** Under Applications, **Which apps members may connect** decides who can connect what. Once the pod is handed
+   over it counts as managed and starts at **Apps you approve**. Use **Approve an app** for each app your client's team
+   should connect with no consent screen.
+3. **AI access.** When you connect an AI, its access starts on **Normal**, already selected. **Asks first** and
+   **Read & suggest** are the two stricter choices.
+4. **One limit per AI.** Under Permissions, open Exceptions, then **Limits**, and choose **Add limit**. Set **Writes a day**, applies to
+   **One agent**, and pick the agent. Repeat for each AI.
+
+Make the spaces your client needs open to the pod. When ownership moves, a private space stays with you and the new
+owner is not added to it.
+
+## 3. Invite your client's team
+
+Under People, choose **Add people**. Enter one email, a role (admin, editor or viewer), and whether the person joins
+the pod or chosen spaces. Each invitation is for one email address. A pod-wide invitation seats the person in the
+spaces open to the pod; closed spaces stay closed.
+
+If the pod cannot send email, the page gives you the link to pass on yourself. Pending invitations stay listed under
+People, with their expiry.
+
+## 4. Hand the pod to your client
+
+Under People, choose **Change the owner** and enter your client's email. Only the pod's owner sees this button.
+
+What happens next:
+
+1. Your client gets an email with a link that works for 7 days.
+2. The invite page opens in their browser's language (English or French). It says who invited them and that they will
+   own the pod, and offers the sign-in ways the pod has: a passkey, a password, or Synap Cloud.
+3. They accept. Only then does the pod change hands.
+4. They land on **Finish setting up** (`/welcome`): connect their accounts, see the apps you approved, connect their
+   AI, and keep their access. They can skip any step and come back.
+
+Until they accept, you can copy a new link (the old one stops working) or choose **Cancel the change**. One change of
+owner can wait at a time.
+
+## 5. What stays with you
+
+After the handover you are an admin. Where the pod's console tells your client to ask someone about updates, it says
+"Your adviser".
+
+- **People and apps.** You can still add people, approve apps and set limits.
+- **Not your client's account.** An admin acts only on accounts below its own role. You cannot reset the owner's
+  password, revoke their keys, remove them or change their agents, because the owner outranks you.
+- **Updates.** Automatic updates are on by default, on the `stable` channel. The Control Plane sets the channel for a
+  managed pod. It can also hold a pod on its current release, and the pod's console tells your client to ask you.
+  Because you pay for the pod, you keep update, rename, delete, logs and billing at the Control Plane. Your client
+  keeps read and export of their own pod.
+
+**Not yet:** moving a pod to the `fast` channel or holding it on a release is done by a Control Plane admin. There is no
+switch for it in the pod console.
+
+## What your client approves
+
+An AI that wants to do something that matters, such as a change to their data, files a request instead. The request
+waits for a person in **Requests**, who approves or rejects it. The Synap mobile app lets them decide from
+their phone.
+
+An app you approved for everyone can open a small confirm window on the pod for the same decision. The person decides
+there, and the answer goes back only to that app.

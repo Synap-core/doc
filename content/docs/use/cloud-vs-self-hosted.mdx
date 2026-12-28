@@ -35,10 +35,13 @@ Synap Cloud is operated by the Synap Control Plane (`api.synap.live`). For a hos
 
 ### Updates on a hosted pod
 
-Each pod stores its owner's update setting: `auto` (on by default) and a `channel`: `stable` (tagged releases, the
-default) or `fast` (every successful build of the main branch). The pod is the source of truth; the Control Plane only
-reads it. When automatic updates are off, the Control Plane sends an "update available" email instead of applying the
-release. A pod admin changes the setting with `PUT /api/pod-updates/settings`, for example `{ "auto": false }`.
+Each pod stores its update setting: `auto` (on by default) and a `channel`: `stable` (tagged releases, the default) or
+`fast` (every successful build of the main branch). The pod is the source of truth; the Control Plane reads it. On a
+hosted pod, the Control Plane sets the channel: it sends the choice to the pod, and the change counts only once the pod
+accepts it. A pod admin turns automatic updates on or off on the pod (Pod updates in the admin console, or
+`PUT /api/pod-updates/settings` with `{ "auto": false }`). When automatic updates are off, the Control Plane sends an
+"update available" email instead of applying the release. The Control Plane can also hold a pod on its current release
+(pinned); the pod's console then says so and "Update now" is refused.
 
 ### Email privacy on a hosted pod
 

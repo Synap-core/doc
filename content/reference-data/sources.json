@@ -3,11 +3,11 @@
   "cli": {
     "repo": "Synap-core/synap-cli",
     "ref": "main",
-    "commit": "8afcf024736d3ce003ac8c2edcf3ee035fb80768",
+    "commit": "fbd16429a74cd7566dfd95621f24a43c847854bf",
     "files": {
       "cli.json": {
         "path": "docs/reference/cli.json",
-        "sha256": "616e8874a6c75e22261ded6f5e508f59848ae14f26d175e9fbec4e4eb17fd56b"
+        "sha256": "096a9886f16922f3e034c02b14998c2ef0de5c9522231a87e14ef3a50e395f05"
       }
     }
   },

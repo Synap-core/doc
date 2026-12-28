@@ -7,10 +7,10 @@ type: "reference"
 audience: "builder"
 status: "current"
 owner: "Antoinesrvt"
-generated_from: "Synap-core/synap-cli@8afcf0247 (main)"
+generated_from: "Synap-core/synap-cli@fbd16429a (main)"
 ---
 
-Source file: [`docs/reference/cli.json`](https://github.com/Synap-core/synap-cli/blob/8afcf024736d3ce003ac8c2edcf3ee035fb80768/docs/reference/cli.json).
+Source file: [`docs/reference/cli.json`](https://github.com/Synap-core/synap-cli/blob/fbd16429a74cd7566dfd95621f24a43c847854bf/docs/reference/cli.json).
 
 `@synap-core/cli` (command `synap`) connects computers and AI agents to a pod and works with the pod from a terminal.
 It needs Node.js 20 or later.
@@ -40,7 +40,7 @@ Never commit them.
 
 ## Commands
 
-234 commands, grouped by top-level command. 5 hidden commands (internal or deprecated) are not listed.
+268 commands, grouped by top-level command. 5 hidden commands (internal or deprecated) are not listed.
 
 | Global option | Description |
 |---|---|
@@ -61,8 +61,10 @@ synap init [options]
 | `--api-key <key>` | Hub Protocol API key (skip key generation) |
 | `-y, --yes` | Accept the defaults, no prompts (connects the agents found on this machine) |
 | `--agents <list>` | Agents to connect, comma-separated: claude-code,codex,cursor |
-| `--as <job>` | Give the agent this computer adds a job (e.g. --as "Agent sessions"); one engine |
+| `--as <duty>` | Give the agent this computer adds a duty of the pod's catalog, by slug or name (e.g. --as reviewer); one engine. List them: synap agents duties |
+| `--duty <duty>` | The same as --as |
 | `--json` | Print a JSON summary on stdout: \{podUrl, connected, notApproved, failed, pairLink, exitCode\} |
+| `--no-waker` | Do not install the waker service (it wakes this computer's agents and adds the agents you add in pod admin) |
 
 ```text
 Exit codes:
@@ -93,7 +95,7 @@ synap launch [options]
 
 ## synap connect
 
-Plug something into your pod: an AI agent (claude-code, cursor, codex, …) or a tool/account (gmail, github, …)
+Plug something into your pod: an AI agent (claude-code, cursor, codex, …), or with --tool a tool/account (gmail, github, …)
 
 ```bash
 synap connect [options] [thing]
@@ -101,7 +103,7 @@ synap connect [options] [thing]
 
 | Option | Description |
 |---|---|
-| `--tool` | Treat \<thing\> as a tool/account even if it is also an agent name (no \<thing\>: list connectable services) |
+| `--tool` | Connect a tool or account (gmail, github, …), not an AI client (no \<thing\>: list connectable services) |
 | `--workspace <id>` | Focus on one workspace (default: pod-wide) |
 | `--project <id>` | Focus on one project (agents only; composable with --workspace) |
 | `--pod-url <url>` | Synap pod URL |
@@ -231,52 +233,50 @@ synap whoami [options]
 |---|---|
 | `--json` | Output as JSON |
 
-## synap wait
+## synap ship
 
-Wait for a devbox job, a PR's checks or merge, or an Actions run; the status line shows the wait
+Ship this branch: refuse a wrong tree, follow a merged base, run pnpm preflight, push once, gate the sha on the devbox, open the PR, mark it ready on green, record it and hold the session
 
 ```bash
-synap wait [options] <kind> <target>
+synap ship [options]
 ```
 
 | Option | Description |
 |---|---|
-| `--interval <duration>` | Time between probes (default devbox 30s, pr/run 60s) |
-| `--timeout <duration>` | Give up after this long: exit 2 (default 4h) |
-| `--label <text>` | What the status line calls this wait |
-| `--for <what>` | pr: checks (default) or merged |
-| `--checks <names>` | pr --for checks: only these checks, comma-separated (default: all) |
-| `-R, --repo <owner/repo>` | run: the repository of a bare run id |
-| `--host <host>` | devbox: the ssh host (default devbox) |
-| `--since <duration>` | devbox: also accept a run that finished this long before the wait started (default 2m) |
+| `--session <id>` | The pod session (default: HEAD's Pod-Session trailer, else the bound session) |
+| `--dry-run` | Read everything, write nothing: print each step it would take |
+| `--base <branch>` | The branch this one is stacked on (default: the open PR's base) |
+| `--neg-ref <ref>` | Negative control (a negctl/\<branch\> ref): rides the gate as NEG_REF and must go red |
+| `--test <path>` | Also gate this test file (repeatable): the tests that reference a changed symbol Default: `[]`. |
+| `--name <job>` | Devbox job name (default: from the branch) |
+| `--title <text>` | PR title (default: the first commit's subject) |
+| `--body-file <file>` | PR summary (default: the commit list); the gate lines and Pod session are added |
+| `--depends-on <ref>` | Depends-On: line, e.g. backend#1697 (repeatable) Default: `[]`. |
+| `--companion <ref>` | Companion: line, e.g. app-bases@\<branch\> (repeatable) Default: `[]`. |
+| `--split <kind>` | Split: deploy-first \| contract-first \| revert-unit (a second PR of the session) |
+| `--draft` | Keep the PR a draft (a lane waiting for its lead's review) |
+| `--no-wait` | Queue the gate and exit 4; run ship again to read it (it joins the job) |
+| `--no-fetch` | Do not fetch origin first |
+| `--gate-timeout <minutes>` | Stop waiting for the gate after this many minutes: exit 4 (default 90) |
+| `--host <host>` | The devbox ssh host (default devbox) |
 
 ```text
-What each kind waits for:
-  devbox <job>      the devbox job of that name (gate.sh, q.sh, runlocked.sh) to finish a
-                    run that ended after the wait started (see --since). Reads
-                    `ssh devbox python3 ~/wt/devbox-status.py --name <job>` every 30 s.
-  pr <repo>#<n>     --for checks (default): every check on the PR (or the --checks list) to
-                    complete. --for merged: the PR to be merged or closed. A bare repo name
-                    means Synap-core/<repo>. Reads `gh pr view` every 60 s.
-  run <url|id>      a GitHub Actions run to complete. Reads `gh run view` every 60 s.
-
-It prints one line per state change and a final summary, and keeps its state in
-~/.synap/waits/<conversation>/<id>.json, which the Claude Code status line shows.
-
-Exit codes:
-  0  passed (devbox green; every check success/skipped/neutral; merged; run success)
-  1  failed (a red gate; a failed or cancelled check; closed unmerged; run failed)
-  2  timeout (--timeout, default 4h)
-  3  infra (devbox infra / died / refused / NOT-RUN), or the probe kept failing until the timeout
+Exit: 0 shipped (or the dry-run plan) · 1 a problem or a red gate · 2 refused · 3 INFRA (not a verdict) · 4 still waiting (run it again: it joins the job).
+Never: a merge, an enqueue, --force, a push to main, HUSKY=0. A private repo (no PR) ends at the gate and prints the land line.
 ```
 
 ## synap update
 
-Show how to update the CLI
+Install the newest synap (npm install -g) and restart this computer's waker on it; never an older version than the one installed
 
 ```bash
 synap update [options]
 ```
+
+| Option | Description |
+|---|---|
+| `--channel <channel>` | Install npm's latest (stable) or next (prerelease) version of synap. Default: latest, or the newer of latest and next when this synap is a prerelease |
+| `--allow-downgrade` | With --channel: install that version even when it is older than the one installed |
 
 ## synap switch
 
@@ -338,7 +338,7 @@ synap mcp url [options]
 
 | Option | Description |
 |---|---|
-| `--client <name>` | Name the dedicated agent key after the target client |
+| `--client <name>` | The client this key is for: one of synap connect --list gets its own key, any other name a generic one (default: generic) |
 | `--workspace <id>` | Scope to a specific workspace (omit for pod-wide) |
 | `--project <id>` | Focus the agent on a project (narrows every tool call; orthogonal to --workspace) |
 | `--json` | Output as JSON |
@@ -464,7 +464,7 @@ synap login [options]
 
 ## synap orient
 
-Show a lightweight lens map: who you are, your projects (companies/initiatives), and workspaces (operational domains)
+Show a lightweight lens map: who you are, your projects, and workspaces (spaces)
 
 ```bash
 synap orient [options]
@@ -529,7 +529,7 @@ synap use [options] <workspace>
 
 ## synap project
 
-Manage + focus the project lens (a commitment, spanning workspaces): list, new, use, clear
+Manage + focus the project lens (the home of all the work on a big thing): list, new, use, clear
 
 ```bash
 synap project [options] [command]
@@ -551,7 +551,7 @@ synap project list [options]
 
 ### synap project new
 
-Create a project (a commitment you are driving, with whom) on the active pod, then guide you to pin + add to it
+Create a project (the home of all the work on a big thing) on the active pod, then guide you to pin + add to it
 
 ```bash
 synap project new [options] <name>
@@ -679,11 +679,12 @@ synap import [options] [inputs...]
 
 | Option | Description |
 |---|---|
-| `--workspace <id\|name>` | Override AI workspace routing |
+| `--workspace <id\|name>` | Import into this space (a folder or batch import never falls back to the saved default space; a single file or URL still does) |
 | `--project <id\|name>` | Override AI project routing |
-| `--home-map <pairs>` | Multi-home path map: pathSubstring=workspaceNameOrId pairs (e.g. "Projects=Builder,Posts=Content OS"). Matched batch paths are rewritten with the workspace name as the first segment so placement heuristics pin the right home. No product defaults. |
+| `--home-map <pairs>` | Multi-home map: folder=workspaceNameOrId pairs (e.g. "Projects=Builder,Posts=Content OS"). A file under that folder (whole folder names, case-insensitive; "5. Projects" matches "Projects", "Reposts" does not match "Posts") is sent with that space as its own workspace (checked against your key's grant). No product defaults. |
+| `--source-id <id>` | Identity of the imported folder (1-200 of A-Za-z0-9.\_:-), so importing it again updates the same entries. Default: kept in .synap/import-source.json inside the folder (written once your pod accepts an import), so moving or copying the folder keeps it. An id given here is not written. |
 | `--dry-run` | Preview only — do not write |
-| `--yes` | Skip confirmation / auto-confirm store-first |
+| `--yes` | Skip confirmation (also imports a folder's attachments without asking) |
 | `--session` | Link created entities to the active session |
 | `--json` | Output as JSON |
 | `--pod-url <url>` | Pod URL override |
@@ -696,7 +697,9 @@ synap import [options] [inputs...]
 | `--limit <n>` | Max Superwhisper units to process |
 | `--concurrency <n>` | Parallel unit uploads (1–4) |
 | `--no-resume` | Ignore local import ledger (re-import all) |
-| `--job-status <jobId>` | Re-poll a background corpus import started by an earlier run (no waiting) |
+| `--no-ai` | Read each file as one note, nothing drawn out of it (default: the AI structures the notes into records, documents and links) |
+| `--remove` | Take back what an earlier import stored, listed by this computer's import ledger (only with --source superwhisper). Needs your own key and a typed confirmation; the notes are hidden, not erased. Add --dry-run to count first |
+| `--job-status <jobId>` | Re-poll a background import started by an earlier run (no waiting). Works for a Superwhisper job too: the job id is looked up on this computer |
 
 ## synap upload
 
@@ -727,6 +730,187 @@ Examples:
   synap upload ./launch.mp4 --workspace <id>
   synap upload ./report.pdf --open
 ```
+
+## synap record
+
+Record the windows of the apps you chose while one is in front (Synap Recorder, macOS), and send the clips to your screen library. It installs from Synap (capability screen-recorder); these commands ask the pod
+
+```bash
+synap record [options] [command]
+```
+
+```text
+Examples:
+  synap record install --storage "~/Synap/Recordings" --library <library id> --default-apps
+  synap record apps add Mail
+  synap record apps add default-browser --window Gmail
+  synap record config set keepFreeGB 10
+  synap record config set storage /Volumes/T7/Recordings
+  synap record status
+  synap record stop | start            # turn it off / on at login (Login Items)
+```
+
+### synap record install
+
+Ask the pod to install Synap Recorder on this Mac (capability screen-recorder) with these settings, run the install here, and retire an earlier install's LaunchAgents
+
+```bash
+synap record install [options]
+```
+
+| Option | Description |
+|---|---|
+| `--storage <folder>` | Where clips wait on this Mac (an external disk works; default ~/Synap/Recordings) |
+| `--library <id>` | The library the clips are sent to (e.g. your Screen library's id) |
+| `--mode <all\|buffer>` | all: send every clip; buffer: keep the last minutes, send what `keep` saves |
+| `--default-apps` | Kept for scripts: the suggested apps (Claude, the Synap browser, Mail, Gmail windows of the default browser) are already the recorder's default |
+
+### synap record start
+
+Turn Synap Recorder back on (its login item, written by Synap); the worker sends its clips every minute
+
+```bash
+synap record start [options]
+```
+
+### synap record stop
+
+Turn Synap Recorder off until `start` (as Login Items does; its open clip is finished); clips already recorded are still sent
+
+```bash
+synap record stop [options]
+```
+
+### synap record status
+
+What records now, what waits to be sent and why
+
+```bash
+synap record status [options]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON |
+
+### synap record apps
+
+The apps recorded while in front
+
+```bash
+synap record apps [options] [command]
+```
+
+#### synap record apps list
+
+List the recorded apps
+
+```bash
+synap record apps list [options]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON |
+
+#### synap record apps add
+
+Record an app, by bundle id, by name (Mail), or default-browser
+
+```bash
+synap record apps add [options] <app>
+```
+
+| Option | Description |
+|---|---|
+| `--window <title>` | Only its windows whose title contains this text (e.g. Gmail) |
+| `--name <name>` | The name shown for it |
+
+#### synap record apps defaults
+
+Record the suggested apps: Claude, the Synap browser, Mail, and Gmail windows of the default browser
+
+```bash
+synap record apps defaults [options]
+```
+
+#### synap record apps remove
+
+Stop recording an app (bundle id or name)
+
+```bash
+synap record apps remove [options] <app>
+```
+
+| Option | Description |
+|---|---|
+| `--window <title>` | Only the rule with this window title |
+
+### synap record config
+
+Print the recorder's settings (the ones Synap wrote for this Mac)
+
+```bash
+synap record config [options] [command]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON only |
+| `--path` | Print the settings file's path |
+
+#### synap record config set
+
+Change one setting through the pod (storage, library, apps, windowTitles, mode, bufferMinutes, keepFreeGB, fps, maxHeight); --local: one of the sender's own (podUrl, key.source, keepLocalDays, expireUnsentDays, promoteWorkspaceId)
+
+```bash
+synap record config set [options] <key> <value>
+```
+
+| Option | Description |
+|---|---|
+| `--local` | Set the sender's own setting in ~/.synap/recorder.json |
+
+### synap record keep
+
+Buffer mode: keep and send the clips of the last N minutes
+
+```bash
+synap record keep [options] <minutes>
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON |
+
+### synap record send
+
+One pass over the outbox: copy each clip to the library and index it; the Mac's copy is deleted only once the pod confirms
+
+```bash
+synap record send [options]
+```
+
+| Option | Description |
+|---|---|
+| `--retry` | Try again the clips the library refused |
+| `--quiet` | Only what changed, timestamped (the worker's sender) |
+| `--json` | Output as JSON |
+
+### synap record promote
+
+Upload a library clip to the pod as a recording (content-asset, kind recording) and mark it promoted
+
+```bash
+synap record promote [options] <clip>
+```
+
+| Option | Description |
+|---|---|
+| `--workspace <id>` | The space to file it in (default: the promoteWorkspaceId setting) |
+| `--path <remotePath>` | The clip's path in the library, for a clip not sent from this Mac |
+| `--sha <sha256>` | The clip's sha256, with --path |
+| `--json` | Output as JSON |
 
 ## synap subscribe
 
@@ -1157,15 +1341,15 @@ synap proposals await [options] <id>
 
 ## synap worker
 
-Run Claude Code unattended here for the sessions handed to an agent
+Run this computer's work: the sessions handed to an agent, and the installs the person approved on the pod (host jobs)
 
 ```bash
-synap worker [options]
+synap worker [options] [command]
 ```
 
 | Option | Description |
 |---|---|
-| `--agent <name>` | The named agent this machine works as (its key comes from ~/.synap) Required. |
+| `--agent <name>` | The named agent this machine works as (its key comes from ~/.synap); required |
 | `--runtime <engine>` | First run of an agent with a job: the engine that runs it (e.g. claude-code); asks for the agent on this computer when no key is saved |
 | `--no-create` | Never ask for the agent on first run, even with --runtime |
 | `--interval <dur>` | How often to check for handed sessions (e.g. 30s, 2m) Default: `"30s"`. |
@@ -1176,11 +1360,129 @@ synap worker [options]
 | `--claude-bin <path>` | The claude binary Default: `"claude"`. |
 | `--claude-config-dir <dir>` | CLAUDE_CONFIG_DIR for launched runs — picks which Claude subscription they use |
 | `--accounts <file>` | Claude accounts to rotate across (\{version:1, reserve, accounts:\[\{id,label,token,design?\}\]\}, mode 600); default ~/.config/synap-worker/accounts.json when it exists, else the environment's login |
-| `--github-app <file>` | GitHub App env file (\{GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY_FILE, GITHUB_APP_INSTALLATION_ID?\}, mode 600): runs' gh and git push act as that App; default ~/.config/synap-agent-app.env when it exists, else the environment's login (warned loudly) |
 | `--allowed-tools <list>` | Comma-separated Claude tools allowed without asking (the pod MCP server is always added) |
 | `--skip-permissions` | Launch with --dangerously-skip-permissions instead of an allow-list |
 | `--dry-run` | Claim and log what would launch, without launching Claude |
+| `--run-timeout <dur>` | How long a run may take before it is stopped (e.g. 30m, 2h); default 180m for a Claude Code run, 60m for the program an agent's template wakes |
 | `--protocols <list>` | Which runs this computer takes: code, work-folder (comma-separated; default both). A computer that runs no code, like the person's Mac, takes work-folder only; a design run counts as code |
+| `--host-only` | Run only this computer's host jobs (installs, updates, removals, checks), no agent: a server's synap-host user |
+| `--host-config <file>` | Host runner config (default /etc/synap-host/config.json when present) |
+
+### synap worker install
+
+Run this agent as a login service on this Mac: starts at login, restarts if it stops (takes the worker flags)
+
+```bash
+synap worker install [options]
+```
+
+| Option | Description |
+|---|---|
+| `--replace` | Take out a service made another way for the same agent (its file is kept) |
+| `--env <NAME=value...>` | Extra environment for the service (never a secret: the service file is readable) |
+
+### synap worker accept
+
+Accept the command a refused start left waiting for this agent: this computer runs it from now on
+
+```bash
+synap worker accept [options]
+```
+
+| Option | Description |
+|---|---|
+| `--expect <hash>` | Accept only the command with this fingerprint (the one the refusal line named) |
+| `-y, --yes` | Accept without asking (for a script; needs --expect) |
+
+### synap worker start
+
+Start the agent's login service (every agent's when no --agent)
+
+```bash
+synap worker start [options]
+```
+
+### synap worker stop
+
+Stop the agent's login service; it stays stopped after a restart until `synap worker start`
+
+```bash
+synap worker stop [options]
+```
+
+### synap worker status
+
+Show each agent login service on this Mac: running, pid, last exit, log
+
+```bash
+synap worker status [options]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON |
+
+### synap worker uninstall
+
+Remove the agent's login service from this Mac (needs --agent)
+
+```bash
+synap worker uninstall [options]
+```
+
+## synap waker
+
+Start this computer's agents when work is handed to them (the pod's "Wakes agents")
+
+```bash
+synap waker [options] [command]
+```
+
+| Option | Description |
+|---|---|
+| `--interval <dur>` | How often to ask a pod without the long-poll, 5s to 60s (e.g. 30s, 1m) Default: `"30s"`. |
+| `--once` | Ask once, start what is due, wait for those workers, exit |
+| `--protocols <list>` | Passed to every worker it starts: code, work-folder (comma-separated) |
+
+### synap waker install
+
+Run the waker as a service (launchd on a Mac, systemd on Linux); opens pod admin when "Wakes agents" is off
+
+```bash
+synap waker install [options]
+```
+
+### synap waker status
+
+Show the waker service and what the pod says for this computer
+
+```bash
+synap waker status [options]
+```
+
+| Option | Description |
+|---|---|
+| `--json` | Output as JSON |
+
+### synap waker restart
+
+Restart the waker's service on the synap installed now (waits for work it started; --now restarts anyway)
+
+```bash
+synap waker restart [options]
+```
+
+| Option | Description |
+|---|---|
+| `--now` | Restart even while work the waker started is running |
+
+### synap waker uninstall
+
+Remove the waker's service from this computer
+
+```bash
+synap waker uninstall [options]
+```
 
 ## synap box
 
@@ -1239,7 +1541,7 @@ synap session start [options]
 | `--task-id <id>` | Link session to an existing task entity |
 | `--track <id>` | Born inside a track (a project's goal) — implies its project |
 | `--template <id>` | Start from a playbook (seeds currentStage from its stages) |
-| `--no-template` | Opt out of auto-matching a playbook — start ad-hoc |
+| `--no-template` | Skip the ranked playbook suggestions (facts may still bind) |
 | `--parent <id>` | Push from another session — records session --spawned_from--\> session (the parent stays open) |
 | `--suspended-intent <text>` | With --parent: this session BLOCKS the parent. One line naming what the parent was about to do; the parent waits until this session closes |
 | `--criteria <file.json>` | Path to a JSON file of binary acceptance criteria (SessionCriterion\[\]) |
@@ -1392,7 +1694,7 @@ synap session evaluate [options]
 
 ### synap session wait
 
-Block until the human replies in the session room (or, with --events, until the session changes), then print it. Session: the argument, else the one attached to this terminal. Exit 0 replied · 1 timeout · 2 failure (auth/network/broken read); with --hook: 2 wake · 0 anything else
+Block until the human replies in the session room (or, with --events, until the session changes), then print it. Session: the argument, else the one attached to this terminal. Exit 0 replied · 1 timeout · 2 failure (auth/network/broken read); with --hook: 2 nudge · 0 anything else
 
 ```bash
 synap session wait [options] [sessionId]
@@ -1401,11 +1703,11 @@ synap session wait [options] [sessionId]
 | Option | Description |
 |---|---|
 | `--since <iso>` | Only events strictly after this ISO timestamp (default: now — skips anything that predates this wait; with --events: the unread ones) |
-| `--events <kinds>` | Wait on the session change feed: comma list of answer, proposal_decided, stage_moved, owner_message, session_message (a message from another session's agent), or all |
-| `--wake-only` | Stop only on what should wake an agent: answers, owner messages, and agent messages the pod marked wake (the rest is read and skipped) |
+| `--events <kinds>` | Wait on the session change feed: comma list of answer, proposal_decided, stage_moved, owner_message, session_message (a message from another session's agent), pr_merged, pr_closed, checks_finished, status_moved, hold_set, blocker_ended, signal_raised, or all |
+| `--wake-only` | Stop only on what the pod marks `wake` (answers, owner messages, agent messages sent to wake you, decided proposals, merged or closed PRs, finished checks, ended blockers, signals, a pause it resumed); the rest is read and skipped. The default when --events is not given |
 | `--once` | One read, no waiting loop |
 | `--peek` | Mark nothing picked up or read (a watcher that is not the agent doing the work) |
-| `--hook` | Run as a Claude Code asyncRewake Stop hook: wait for a wake-worthy event, print it on stderr, exit 2 (see: synap hooks install-wake) |
+| `--hook` | Run as the nudge, a Claude Code asyncRewake Stop hook: wait for an event worth a nudge, print it on stderr, exit 2 (see: synap hooks install-wake) |
 | `--timeout <duration>` | Give up after this long (e.g. 30m, 2h) Default: `"30m"`. |
 | `--interval <duration>` | Delay between checks of the answer-only wait (e.g. 10s) Default: `"10s"`. |
 | `--limit <n>` | Max answers / events per page, 1-100 Default: `"20"`. |
@@ -1413,9 +1715,25 @@ synap session wait [options] [sessionId]
 | `--pod-url <url>` | Pod URL override |
 | `--api-key <key>` | API key override |
 
+### synap session wait-on
+
+Pause a session until a PR, a repo's main or a devbox job moves, and have the pod wake it then (ref: pr:\<owner/name\>#\<n\> | main:\<owner/name\> | job:\<devbox job name\>). Session: the argument, else the one attached to this terminal. End your turn after it: the pod wakes the session, nothing waits in a process
+
+```bash
+synap session wait-on [options] <ref> [sessionId]
+```
+
+| Option | Description |
+|---|---|
+| `--to <state>` | Only this move: pr merged \| closed \| checks_failed \| checks_green \| settles; job passed \| failed |
+| `--reason <text>` | Why it waits (default: "waits for \<ref\>") |
+| `--json` | Output the pod's reply as JSON |
+| `--pod-url <url>` | Pod URL override |
+| `--api-key <key>` | API key override |
+
 ### synap session post
 
-Message ANOTHER of your sessions' agent: blocked_on_you / handoff may wake it, done / fyi never do. Replying to a message that woke you? Pass its id as --cause. Exit 0 delivered · 1 pod does not deliver agent messages · 2 failure
+Message ANOTHER of your sessions' agent: blocked_on_you / handoff may wake it, done / fyi never do. Replying to a message that woke you? Pass its id as --cause: a reply wakes the session that asked. Exit 0 delivered · 1 pod does not deliver agent messages · 2 failure
 
 ```bash
 synap session post [options] <toSessionId> <text...>
@@ -1423,7 +1741,7 @@ synap session post [options] <toSessionId> <text...>
 
 | Option | Description |
 |---|---|
-| `--intent <intent>` | blocked_on_you \| handoff \| done \| fyi Default: `"fyi"`. |
+| `--intent <intent>` | blocked_on_you \| handoff \| done \| fyi \| reply (default: none with --cause, the pod makes it a reply; else fyi) |
 | `--cause <messageId>` | The message that woke you (the id `synap session wait` printed), when this replies to it |
 | `--from <sessionId>` | Your session, when this terminal is not bound to it |
 | `--ref <kind:id[:label]>` | The state behind the message: session:\<id\>, blocked_by:\<id\>, proposal:\<id\>, slot:\<sessionId\>:\<label\> (repeatable) Default: `[]`. |
@@ -1441,7 +1759,7 @@ synap hooks [options] [command]
 
 ### synap hooks install-wake
 
-Add the wake hook (a Stop hook running `synap session wait --hook`) to this project's .claude/settings.json — idempotent, other hooks kept
+Add the nudge hook (a Stop hook running `synap session wait --hook`) to this project's .claude/settings.json — idempotent, other hooks kept
 
 ```bash
 synap hooks install-wake [options]
@@ -1449,7 +1767,7 @@ synap hooks install-wake [options]
 
 | Option | Description |
 |---|---|
-| `--uninstall` | Remove the wake hook instead |
+| `--uninstall` | Remove the nudge hook instead |
 | `--user` | Use ~/.claude/settings.json (every project) instead of the project's |
 | `--dir <path>` | The project directory (default: the current one) |
 | `--json` | Output the result as JSON |
@@ -1983,7 +2301,7 @@ synap set entity [options] <id>
 
 ## synap agents
 
-Manage agent principals on your pod (one per type for you; local keys are a cache)
+Manage agent principals on your pod (one per program per computer; local keys are a cache)
 
 ```bash
 synap agents [options] [command]
@@ -1991,7 +2309,7 @@ synap agents [options] [command]
 
 ### synap agents list
 
-List your agents on this pod (one per type). Use --local for ~/.synap cache only.
+List your agents on this pod (one per program per computer). Use --local for ~/.synap cache only.
 
 ```bash
 synap agents list [options]
@@ -2004,7 +2322,7 @@ synap agents list [options]
 
 ### synap agents add
 
-Bring an agent into the pod: a client (claude-code, cursor, codex, …), your own (--name → URL + key), or pick from this machine (no kind)
+Bring an agent into the pod: a program on this computer (claude-code, codex, hermes, … : one agent per computer), your own (--name → URL + key), or pick from this machine (no kind)
 
 ```bash
 synap agents add [options] [kind]
@@ -2012,15 +2330,38 @@ synap agents add [options] [kind]
 
 | Option | Description |
 |---|---|
-| `--name <name>` | Name your own agent (e.g. researcher) — prints a URL + key to paste |
+| `--name <name>` | Name your own agent (e.g. researcher) — prints a URL + key to paste; with an agent template's --type it only labels that program on this computer |
 | `--template <tmpl>` | Your own agent's template: twin \| assistant \| custom (default: custom) |
-| `--type <type>` | Explicit agent type for your own agent (default: a slug of --name) |
-| `--role <role>` | Workspace role: admin \| editor \| viewer (default: editor) |
+| `--type <type>` | Explicit agent type (default: a slug of --name); an agent template's type (hermes, …) is that program on this computer, never a custom agent |
 | `--workspace <id>` | Focus on one workspace (default: pod-wide) |
 | `--project <id>` | Focus on one project (composable with --workspace) |
 | `--api-key <key>` | Register a key you already hold, on this machine only (mints nothing) |
 | `--label <label>` | Human-readable description |
-| `--as <job>` | Give the agent a job (e.g. --as "CRM worker"): another agent than the engine's plain one, on this computer |
+| `--as <duty>` | Give the agent a duty of the pod's catalog, by slug or name (e.g. --as reviewer, --as "CRM keeper"): another agent than the engine's plain one, on this computer. List them: synap agents duties |
+| `--duty <duty>` | The same as --as |
+
+### synap agents duties
+
+What an agent can be for on this pod: its duties (official and its own), each with one sentence
+
+```bash
+synap agents duties [options] [command]
+```
+
+#### synap agents duties add
+
+Ask to add a duty to this pod: filed for your review with this computer's key, listed once approved
+
+```bash
+synap agents duties add [options] <name>
+```
+
+| Option | Description |
+|---|---|
+| `--sentence <text>` | What it does, in one sentence Required. |
+| `--skills <list>` | Skills its agent loads, comma-separated slugs |
+| `--write-mode <mode>` | The write mode it suggests at approval: ask-first \| create-with-undo |
+| `--worker` | Meant to run headless (synap worker --agent \<slug\>) |
 
 ### synap agents adopt
 
@@ -2047,7 +2388,6 @@ synap agents create [options]
 | `--template <tmpl>` | Agent template: twin \| assistant \| custom (default: custom) |
 | `--name <name>` | Agent name (not needed for twin — auto-generated) |
 | `--type <type>` | Agent type string for custom agents (default: matches template) |
-| `--role <role>` | Workspace role: admin \| editor \| viewer (default: editor) |
 | `--workspace <id>` | Focus on one workspace (default: pod-wide) |
 | `--project <id>` | Focus on one project |
 
@@ -2288,6 +2628,24 @@ synap automation create [options]
 | `--workspace <id>` | Workspace ID |
 | `--from <file>` | Create from YAML/JSON file instead of flags |
 
+### synap automation update
+
+Edit an automation: its steps, trigger, name, description or status (an agent key's edit is proposed)
+
+```bash
+synap automation update [options] <id>
+```
+
+| Option | Description |
+|---|---|
+| `--from <file>` | YAML/JSON with what changes (create --from's shape; flowDefinition replaces the steps whole) |
+| `--name <name>` | New name |
+| `--description <text>` | New description |
+| `--status <status>` | draft \| paused \| active (active asks to turn it on) |
+| `--reason <text>` | Why: shown to the person who reviews the change |
+| `--workspace <id>` | The automation's workspace |
+| `--json` | Output raw JSON |
+
 ### synap automation enable
 
 Activate an automation
@@ -2428,6 +2786,7 @@ synap view create [options]
 | `--profile <slug>` | Entity profile to display (passed as profileId) |
 | `--name <name>` | View name |
 | `--workspace <id>` | Workspace ID |
+| `--for <kind:id>` | Make the view for one object, e.g. entity:\<id\>: the view and its link land in one act (a surface on it; see synap surfaces) |
 | `--json` | JSON output |
 | `--pod-url <url>` | Pod URL override |
 | `--api-key <key>` | API key override |
@@ -2450,7 +2809,7 @@ synap view list [options]
 
 ### synap view arrange
 
-Replace the widget arrangement of a bento view
+Replace the cell arrangement of a bento view
 
 ```bash
 synap view arrange [options] <viewId>
@@ -2458,7 +2817,7 @@ synap view arrange [options] <viewId>
 
 | Option | Description |
 |---|---|
-| `--file <path>` | JSON file containing widget layout (array or \{ widgets: \[...\] \}) |
+| `--file <path>` | JSON file containing the cell layout (array or \{ widgets: \[...\] \}) |
 | `--workspace <id>` | Workspace ID |
 | `--json` | JSON output |
 | `--pod-url <url>` | Pod URL override |
@@ -2469,8 +2828,8 @@ Examples:
   synap view arrange <viewId> --file layout.json
   echo '[{"id":"w1","kind":"widget","x":0,"y":0,"w":6,"h":4}]' | synap view arrange <viewId>
 
-Layout format (array of BentoWidget):
-  [{ "id": "<widgetId>", "kind": "widget|view|entity", "x": 0, "y": 0, "w": 6, "h": 4, "config": {} }]
+Layout format (array of bento cells; "widget" is the wire name of a plain cell):
+  [{ "id": "<cellId>", "kind": "widget|view|entity", "x": 0, "y": 0, "w": 6, "h": 4, "config": {} }]
 ```
 
 ## synap explain
@@ -2489,9 +2848,38 @@ Open in the Synap desktop app. Use: open \<kind\> \<id\> or open \<id\> (auto-re
 synap open [options] <kind-or-id> [id]
 ```
 
+| Option | Description |
+|---|---|
+| `--surface <surfaceId>` | Open the object on one surface attached to it (needs \<kind\> \<id\>; list them with synap surfaces) |
+
+## synap surfaces
+
+Every surface one object carries: views, documents, bentos, cells and pages anchored to it
+
+```bash
+synap surfaces [options] <kind> <id>
+```
+
+| Option | Description |
+|---|---|
+| `--workspace <id>` | Read in this workspace |
+| `--json` | JSON output |
+| `--pod-url <url>` | Pod URL override |
+| `--api-key <key>` | API key override |
+
+```text
+<kind>: entity | profile | workspace | project | track | playbook | session (a profile also by its slug).
+A store the pod could not read is listed as "unavailable": that is not "nothing there".
+
+Examples:
+  synap surfaces entity <id>
+  synap surfaces profile task --json
+  synap open entity <id> --surface <surfaceId>
+```
+
 ## synap doc
 
-Create and update markdown documents on the pod
+Create and update documents on the pod (markdown, or an html page)
 
 ```bash
 synap doc [options] [command]
@@ -2499,7 +2887,7 @@ synap doc [options] [command]
 
 ### synap doc create
 
-Create a new markdown document
+Create a new document: markdown, or an html page pod admin runs
 
 ```bash
 synap doc create [options]
@@ -2508,9 +2896,11 @@ synap doc create [options]
 | Option | Description |
 |---|---|
 | `--title <title>` | Document title Required. |
-| `--content <text>` | Markdown content (inline) |
-| `--file <path>` | Read content from a file |
+| `--content <text>` | Content (inline) |
+| `--file <path>` | Read content from a file (.html / .htm means --type html) |
+| `--type <type>` | markdown (default) or html: a page pod admin runs at /open/\<id\> in an isolated frame (inline only, no CDN, at most 2 MB) |
 | `--workspace <id>` | Workspace to create the document in |
+| `--for <kind:id>` | Make the document for one object, e.g. entity:\<id\>: the document and its link land in one act (a surface on it; see synap surfaces) |
 | `--open` | Open in the Synap desktop app after creation |
 | `--json` | JSON output |
 | `--pod-url <url>` | Pod URL override |
@@ -2521,11 +2911,13 @@ Examples:
   synap doc create --title "My Notes" --content "# Hello"
   synap doc create --title "My Notes" --file ./notes.md --open
   echo "# Draft" | synap doc create --title "Draft"
+  synap doc create --title "Weekly report" --file ./report.html
+  synap doc create --title "Brief" --file ./brief.md --for entity:<id>
 ```
 
 ### synap doc update
 
-Update a document's content: the whole body, or one section (--section). Governed: an agent's edit is proposed.
+Update a document: one passage (--replace), one section (--section), one block of an HTML page (--block), or the whole body. Passage, section and block edits apply at once when your rules allow; an agent rewriting more than half of the text is reviewed.
 
 ```bash
 synap doc update [options] <documentId>
@@ -2533,8 +2925,11 @@ synap doc update [options] <documentId>
 
 | Option | Description |
 |---|---|
-| `--content <text>` | New markdown content (inline) |
-| `--file <path>` | Read new content from a file |
+| `--content <text>` | New content (inline): the whole body, or the section or block |
+| `--file <path>` | Read the new content from a file. Without --section or --block it rewrites the whole document |
+| `--replace <old>` | Replace this exact passage (must occur once); repeat with --with for more |
+| `--with <new>` | The text that replaces the --replace passage |
+| `--block <id>` | Write ONE block of an HTML page by its data-block-id (content = the element's outer HTML) |
 | `--section <id>` | Write ONE section by id (content = the section body) instead of the whole document |
 | `--section-title <title>` | The section heading (required with --section) |
 | `--base-revision <n>` | The revision you read; refused if the document changed since |
@@ -2545,10 +2940,11 @@ synap doc update [options] <documentId>
 
 ```text
 Examples:
-  synap doc update <id> --content "# Updated"
-  synap doc update <id> --file ./notes.md
-  cat notes.md | synap doc update <id>
+  synap doc update <id> --replace "ships Friday" --with "ships Monday"
   synap doc update <id> --section risks --section-title "Risks" --file ./risks.md
+  synap doc update <id> --block summary --file ./summary.html
+  synap doc update <id> --file ./notes.md        # whole rewrite
+  cat notes.md | synap doc update <id>           # whole rewrite
 ```
 
 ### synap doc reference
@@ -2594,9 +2990,9 @@ synap cell define [options]
 | `--name <name>` | Cell display name Required. |
 | `--file <path>` | ESM source file (or pipe stdin) |
 | `--type-key <key>` | Explicit typeKey (default: generated:\<slug\>) |
-| `--deps <json>` | Dependency map JSON, e.g. '\{"recharts":"2.12.0"\}' |
+| `--deps <json>` | Dependency map JSON. Leave it out: the frame refuses runtime deps, so bundle libraries with `synap cell build` instead |
 | `--view-types <list>` | Comma-separated view types this cell can render as a VIEW RENDERER, e.g. "list,table,kanban". Omit to leave an existing affinity untouched; pass "" to clear it |
-| `--content-kind <kind>` | What this cell renders — entity-detail \| entity-card \| entity-profile \| collection \| widget (default: widget, which is placeable but never offered as a profile renderer) |
+| `--content-kind <kind>` | What this cell renders — entity-detail \| entity-card \| entity-profile \| collection \| widget (default: widget, the wire value of a plain cell: placeable, but never offered as a profile renderer) |
 | `--workspace <id>` | Workspace to scope the cell to (default: your active workspace lens — run `synap lens` to see it) |
 | `--description <text>` | Short description |
 | `--open` | Open in the Synap desktop app after define |
@@ -2610,7 +3006,6 @@ PICKED as a view or profile renderer — it is only placeable on a bento.
 
 Examples:
   synap cell define --name "Revenue Chart" --file ./chart.js
-  synap cell define --name "Revenue Chart" --file ./chart.js --deps '{"recharts":"2.12.0"}'
   synap cell define --name "Deal Board" --file ./board.js --view-types kanban,table --content-kind collection
   synap cell define --name "Contact Page" --file ./contact.js --content-kind entity-detail
   cat chart.js | synap cell define --name "Revenue Chart"
@@ -2627,16 +3022,17 @@ synap cell build [options] <entry>
 | Option | Description |
 |---|---|
 | `--out <file>` | Output file path (default: \<entry\>.bundle.js) |
-| `--bundle-deps` | Inline all third-party deps into the bundle (only react/react-dom stay external) — output has deps=\{\} and the runtime CSP drops esm.sh entirely |
+| `--bundle-deps` | Inline every third-party library into the cell (the default; kept for older scripts). react, react-dom, the JSX runtimes, @synap/kit and @synap/view-sdk stay external: the host provides them |
+| `--no-bundle-deps` | Keep third-party imports external and emit them as a deps map. The web and desktop frames refuse such a cell |
 | `--self-contained` | Build ONE complete HTML document (React, CSS, brand fonts inlined; nothing external) — the code of a rendererType "mcp-app" cell |
 | `--fonts` | With --self-contained: require the inlined brand fonts (default: include when @synap-core/design-tokens resolves) |
 | `--no-fonts` | With --self-contained: skip the inlined brand fonts |
 | `--define` | Chain into cell define after bundling (requires --name) |
 | `--name <name>` | Cell name (required with --define) |
 | `--type-key <key>` | Explicit typeKey (used with --define) |
-| `--deps <json>` | Override dependency versions as JSON, e.g. '\{"react":"18.3.0"\}' |
+| `--deps <json>` | Override the emitted deps map (JSON). The frame refuses runtime deps; leave it out |
 | `--view-types <list>` | Comma-separated view-renderer affinity (used with --define), e.g. "list,table" |
-| `--content-kind <kind>` | entity-detail \| entity-card \| entity-profile \| collection \| widget (used with --define) |
+| `--content-kind <kind>` | entity-detail \| entity-card \| entity-profile \| collection \| widget (= a plain cell; used with --define) |
 | `--workspace <id>` | Workspace (used with --define) |
 | `--description <text>` | Description (used with --define) |
 | `--open` | Open in browser after define (used with --define) |
@@ -2647,23 +3043,21 @@ synap cell build [options] <entry>
 ```text
 Output: a single ESM file.
 
-Default mode: bare imports (react, recharts, …) are externalized and emitted
-as a deps map. At runtime Synap resolves them via esm.sh importmap.
-
---bundle-deps mode: only react/react-dom are externalized (React is
-host-inlined at runtime, never via esm.sh); everything else is bundled into
-the output, so the deps map is empty. A cell built this way reaches no esm.sh
-origin at runtime — the runtime CSP collapses to drop it entirely.
+The frame loads no code from the network (no CDN, no esm.sh). It provides only
+react, react-dom, the JSX runtimes, @synap/kit and @synap/view-sdk, resolved by the host; those
+stay external. Every other library (recharts, d3, three, …) is bundled into the
+cell, so the deps map is empty. That is the default, and it is the only shape
+the web and desktop frames accept. Leave `deps` empty; --no-bundle-deps
+exists only for a host that resolves imports itself and the frame refuses it.
 
 Examples:
   synap cell build ./src/chart.tsx --out ./dist/chart.js
   synap cell build ./src/chart.tsx --out ./dist/chart.js --define --name "Revenue Chart"
-  synap cell build ./src/chart.tsx --out ./dist/chart.js --bundle-deps
 ```
 
 ## synap artifact
 
-Create HTML artifacts as Synap cells: an HTML/JS page that opens in the desktop app and can read pod data
+Retired: an HTML artifact is an html document now (synap doc create --type html)
 
 ```bash
 synap artifact [options] [command]
@@ -2671,7 +3065,7 @@ synap artifact [options] [command]
 
 ### synap artifact create
 
-Define a cell from a local HTML file (governed: an agent key files a proposal)
+Retired alias of `synap doc create --type html --file <file>`: makes an html document (to define a cell from source: synap cell define)
 
 ```bash
 synap artifact create [options]
@@ -2680,7 +3074,7 @@ synap artifact create [options]
 | Option | Description |
 |---|---|
 | `--html <file>` | HTML file to upload Required. |
-| `--name <name>` | Cell name (default: filename) |
+| `--name <name>` | Document title (default: filename) |
 | `--workspace <id>` | Workspace context |
 | `--open` | Open in the Synap desktop app after creation |
 | `--json` | JSON output |
@@ -2703,7 +3097,7 @@ synap connect-service [options] [service]
 
 ## synap tools
 
-Add and manage external service tools and their credentials
+Install, check and remove a capability's tool on this computer (connect/sync/disconnect/schema: deprecated, use `synap cap`)
 
 ```bash
 synap tools [options] [command]
@@ -2711,7 +3105,7 @@ synap tools [options] [command]
 
 ### synap tools list
 
-List available tools and their connection status
+List the tools the pod records on this computer, with their state and last check
 
 ```bash
 synap tools list [options]
@@ -2720,7 +3114,55 @@ synap tools list [options]
 | Option | Description |
 |---|---|
 | `--json` | Output as JSON |
-| `--workspace <id>` | Workspace context |
+
+### synap tools install
+
+Install a capability's tool on this computer with its declared steps, check it works, record it on the pod
+
+```bash
+synap tools install [options] <capability>
+```
+
+| Option | Description |
+|---|---|
+| `--skip-models` | Skip model downloads (the tool fetches its model on first use) |
+| `--dry-run` | Print the steps and the check for this computer; run and record nothing |
+| `--manifest <file>` | Read the capability from this manifest file instead of the catalog |
+| `--computer <name>` | This computer's name (or `this`); another computer is refused: run it there |
+| `--session <id>` | The pod session this install belongs to (recorded with the result) |
+| `--json` | Output as JSON |
+
+### synap tools verify
+
+Check a capability's tool works on this computer and record the version it reports
+
+```bash
+synap tools verify [options] <capability>
+```
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Print the steps and the check for this computer; run and record nothing |
+| `--manifest <file>` | Read the capability from this manifest file instead of the catalog |
+| `--computer <name>` | This computer's name (or `this`); another computer is refused: run it there |
+| `--session <id>` | The pod session this install belongs to (recorded with the result) |
+| `--json` | Output as JSON |
+
+### synap tools remove
+
+Remove a capability's tool from this computer (downloaded models are kept) and record it
+
+```bash
+synap tools remove [options] <capability>
+```
+
+| Option | Description |
+|---|---|
+| `--dry-run` | Print the steps and the check for this computer; run and record nothing |
+| `--manifest <file>` | Read the capability from this manifest file instead of the catalog |
+| `--computer <name>` | This computer's name (or `this`); another computer is refused: run it there |
+| `--session <id>` | The pod session this install belongs to (recorded with the result) |
+| `--json` | Output as JSON |
 
 ### synap tools connect
 
@@ -2946,7 +3388,7 @@ synap market scaffold [options] <slug>
 
 | Option | Description |
 |---|---|
-| `--kind <kind>` | Scaffold a standalone package instead of a workspace template: cell, view, workflow, capability, skill |
+| `--kind <kind>` | Scaffold a standalone package instead of a workspace template: cell, view, workflow, capability, skill, renderer-bundle |
 | `--json` | Output as JSON |
 
 ### synap market validate
@@ -2963,7 +3405,7 @@ synap market validate [options] <file>
 
 ### synap market publish
 
-Validate then publish a template (or a standalone cell/view package) to the marketplace (private by default) — pass a file, --from-workspace \<id\>, or --from-project \<id\>. Non-official publish never uses the synap-official vendor. Founder: --official \[slug...\] publishes the official catalog from the monorepo checkout (alias of `synap catalog publish --official --kind workspace`)
+Validate then publish a template (or a standalone cell/view package) to the marketplace (private by default) — pass a file, --from-workspace \<id\>, or --from-project \<id\>. Non-official publish never uses the synap-official vendor. --official \[slug...\] republishes the official catalog from the monorepo checkout: owner only, for an emergency republish; CI normally publishes on every push to app-bases main (alias of `synap catalog publish --official --kind workspace`)
 
 ```bash
 synap market publish [options] [targets...]
@@ -2971,7 +3413,7 @@ synap market publish [options] [targets...]
 
 | Option | Description |
 |---|---|
-| `--official` | Publish the OFFICIAL Synap catalog (all templates, or the named slugs) from the monorepo checkout — requires a `synap login` session that owns the synap-official vendor; previews and asks first |
+| `--official` | Emergency republish of the OFFICIAL Synap catalog (all templates, or the named slugs) from the monorepo checkout — owner only (a `synap login` session that owns the synap-official vendor); CI normally publishes on every push to app-bases main; previews and asks first |
 | `--templates-dir <dir>` | With --official: path to the catalog package — synap-app/packages/catalog or workspace-templates (default: found by walking up from cwd) |
 | `--dry-run` | With --official: preview what would change against the live catalog, publish nothing |
 | `--yes` | With --official: skip the confirmation prompt |
@@ -2983,7 +3425,7 @@ synap market publish [options] [targets...]
 | `--json` | Output as JSON |
 | `--pod-url <url>` | Pod URL override (for --from-workspace / --from-project) |
 | `--api-key <key>` | API key override (for --from-workspace / --from-project) |
-| `--no-bundle-deps` | Publish a cell's codeFile with external deps via esm.sh instead of bundling them in (default: bundled) |
+| `--no-bundle-deps` | Publish a cell's codeFile with external third-party imports instead of bundling them in (default: bundled). The web and desktop frames refuse an unbundled cell |
 
 ### synap market unpublish
 
@@ -3068,7 +3510,7 @@ synap templates retire [options] <target>
 
 ## synap catalog
 
-Validate, diff and publish the OFFICIAL template catalog (workspaces, capabilities, skills, packs, automations) from the monorepo checkout
+Validate, diff and publish the OFFICIAL template catalog (workspaces, capabilities, skills, packs, automations, views) from the monorepo checkout; CI publishes it on every push to app-bases main
 
 ```bash
 synap catalog [options] [command]
@@ -3084,7 +3526,7 @@ synap catalog validate [options] [slugs...]
 
 | Option | Description |
 |---|---|
-| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation |
+| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation \| view \| agent |
 | `--catalog-dir <dir>` | Path to the catalog package (default: found by walking up from cwd) |
 | `--json` | Output as JSON |
 
@@ -3098,13 +3540,13 @@ synap catalog diff [options] [slugs...]
 
 | Option | Description |
 |---|---|
-| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation |
+| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation \| view \| agent |
 | `--catalog-dir <dir>` | Path to the catalog package (default: found by walking up from cwd) |
 | `--json` | Output as JSON |
 
 ### synap catalog publish
 
-Validate, preview the diff, confirm, then publish to the control plane — founder only: --official + a `synap login` session that owns synap-official
+Validate, preview the diff, confirm, then publish to the control plane — owner only, for an emergency republish; CI normally publishes on every push to app-bases main (--official + a `synap login` session that owns synap-official)
 
 ```bash
 synap catalog publish [options] [slugs...]
@@ -3112,7 +3554,7 @@ synap catalog publish [options] [slugs...]
 
 | Option | Description |
 |---|---|
-| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation |
+| `--kind <kind>` | Only this kind: workspace \| capability \| skill \| pack \| automation \| view \| agent |
 | `--catalog-dir <dir>` | Path to the catalog package (default: found by walking up from cwd) |
 | `--json` | Output as JSON |
 | `--official` | Publish as the synap-official vendor (required) |
